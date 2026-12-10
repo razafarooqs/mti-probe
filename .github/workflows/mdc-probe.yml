@@ -1,8 +1,10 @@
 name: MTI MDC port checks
 
 on:
+  push:
+    branches: [main]
   schedule:
-    - cron: '*/5 * * * *'
+    - cron: '*/30 * * * *'
   workflow_dispatch: {}
 
 concurrency:
@@ -12,12 +14,13 @@ concurrency:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - name: Check the ports and update the Gist
+      - name: Check the ports every minute and update the Gist
         env:
           MDC_TARGETS: ${{ secrets.MDC_TARGETS }}
           GIST_ID: ${{ secrets.GIST_ID }}
           GIST_TOKEN: ${{ secrets.GIST_TOKEN }}
+          LOOP_MINUTES: '28'
         run: python3 probe.py
