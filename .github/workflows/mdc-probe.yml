@@ -2,10 +2,14 @@ name: MTI MDC port checks
 
 on:
   push:
-    branches: [main]
+    branches: [main]         # starts right after you save a change
   schedule:
-    - cron: '*/30 * * * *'
-  workflow_dispatch: {}
+    - cron: '*/30 * * * *'   # safety net: GitHub's own timer, best effort
+  workflow_dispatch: {}      # "Run workflow" button
+
+permissions:
+  contents: read
+  actions: write             # lets a finished run start the next one
 
 concurrency:
   group: mdc-probe
@@ -18,9 +22,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Check the ports every minute and update the Gist
+        id: probe
         env:
           MDC_TARGETS: ${{ secrets.MDC_TARGETS }}
           GIST_ID: ${{ secrets.GIST_ID }}
           GIST_TOKEN: ${{ secrets.GIST_TOKEN }}
           LOOP_MINUTES: '28'
         run: python3 probe.py
+      - name: Start the next run so the checks never stop
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ steps.probe.outcome }}" != "success" ]; then sleep 300; fi
+          gh workflow run mdc-probe.yml --repo "$GITHUB_REPOSITORY" --ref main
